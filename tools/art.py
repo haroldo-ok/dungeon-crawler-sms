@@ -1075,3 +1075,79 @@ def spr_bonepile():
     d.point([(14, 22), (15, 22), (17, 22), (18, 22)], fill=BLACK)
     d.point([(15, 26), (17, 26)], fill=BLACK)
     return _arr(im)
+
+
+# ============================================================================ people (NPCs)
+def _face(d, cx, cy, skin=TAN, eyes=BLACK):
+    d.ellipse([cx - 3, cy - 3, cx + 3, cy + 4], fill=skin, outline=BROWN)
+    d.point([(cx - 1, cy), (cx + 2, cy)], fill=eyes)
+
+
+def spr_guard():
+    """an old guard in a tabard, with a spear"""
+    im, d = _img()
+    d.line([(25, 0), (25, 31)], fill=BROWN, width=2)                          # spear shaft
+    d.polygon([(23, 4), (25, -1), (27, 4)], fill=WHITE, outline=GRAY)
+    d.rectangle([10, 24, 13, 31], fill=DGRAY)                                 # legs
+    d.rectangle([17, 24, 20, 31], fill=DGRAY)
+    d.rectangle([9, 30, 13, 31], fill=BLACK); d.rectangle([17, 30, 21, 31], fill=BLACK)
+    d.polygon([(8, 11), (22, 11), (23, 25), (7, 25)], fill=GRAY, outline=DGRAY)    # mail
+    d.rectangle([11, 11, 19, 25], fill=DRED, outline=BROWN)                   # tabard
+    d.line([(15, 13), (15, 22)], fill=KHAKI); d.line([(12, 16), (18, 16)], fill=KHAKI)
+    d.rectangle([22, 13, 24, 17], fill=TAN)                                   # hand on spear
+    _face(d, 15, 7)
+    d.polygon([(10, 5), (15, 0), (20, 5)], fill=GRAY, outline=DGRAY)          # helm
+    d.line([(12, 10), (18, 10)], fill=WHITE)                                  # white moustache
+    return _arr(im)
+
+
+def spr_pilgrim():
+    """Sister Mara: a hooded pilgrim with a lantern"""
+    im, d = _img()
+    d.polygon([(9, 9), (21, 9), (25, 31), (5, 31)], fill=NAVY, outline=BLACK)      # robe
+    d.line([(15, 12), (13, 31)], fill=BLUE)
+    d.ellipse([9, 1, 21, 13], fill=NAVY, outline=BLACK)                       # hood
+    _face(d, 15, 7, CREAM)
+    d.line([(12, 15), (18, 15)], fill=GRAY)                                   # collar
+    d.line([(20, 16), (24, 20)], fill=NAVY, width=2)                          # arm
+    d.line([(25, 20), (25, 22)], fill=DGRAY)
+    d.rectangle([23, 22, 27, 27], fill=TAN, outline=BROWN)                    # lantern
+    d.point([(25, 24)], fill=CREAM)
+    return _arr(im)
+
+
+def spr_miner():
+    """Brom the dwarf: helmet lamp, big beard, pickaxe"""
+    im, d = _img()
+    d.line([(4, 12), (10, 30)], fill=BROWN, width=2)                          # pickaxe
+    d.polygon([(0, 13), (4, 10), (9, 12), (4, 13)], fill=GRAY, outline=DGRAY)
+    d.rectangle([9, 26, 14, 31], fill=DRED); d.rectangle([17, 26, 22, 31], fill=DRED)
+    d.ellipse([7, 13, 24, 29], fill=BROWN, outline=DRED)                      # stout body
+    d.rectangle([8, 22, 23, 24], fill=DRED)                                   # belt
+    d.point([(15, 23), (16, 23)], fill=KHAKI)
+    _face(d, 15, 10)
+    d.polygon([(10, 11), (21, 11), (19, 21), (15, 23), (12, 21)], fill=KHAKI, outline=TAN)   # beard
+    d.point([(14, 12), (17, 12)], fill=CREAM)
+    d.ellipse([9, 2, 22, 9], fill=KHAKI, outline=BROWN)                       # helmet
+    d.rectangle([9, 7, 22, 8], fill=BROWN)
+    d.ellipse([13, 2, 18, 6], fill=CREAM, outline=TAN)                        # lamp
+    d.point([(15, 3)], fill=WHITE)
+    return _arr(im)
+
+
+def spr_ghost_knight():
+    """Sir Cedric: the pale ghost of a knight, sword point down"""
+    im, d = _img()
+    d.polygon([(9, 10), (22, 10), (24, 24), (20, 31), (11, 31), (7, 24)], fill=SKY, outline=BLUE)   # body
+    for y in range(26, 32, 2):
+        d.line([(10, y), (21, y)], fill=PSKY)                                 # fading wisps
+    d.rectangle([12, 13, 19, 22], fill=PSKY, outline=BLUE)                    # breastplate
+    d.line([(15, 13), (15, 22)], fill=WHITE)
+    d.ellipse([10, 1, 21, 12], fill=PSKY, outline=BLUE)                       # great helm
+    d.line([(12, 6), (19, 6)], fill=NAVY)                                     # visor slit
+    d.point([(14, 6), (17, 6)], fill=WHITE)
+    d.line([(15, 0), (15, 1)], fill=WHITE)
+    d.line([(26, 6), (26, 28)], fill=WHITE, width=2)                          # sword
+    d.line([(23, 10), (29, 10)], fill=GRAY, width=2)
+    d.point([(26, 29)], fill=PSKY)
+    return _arr(im)

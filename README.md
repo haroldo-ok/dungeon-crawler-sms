@@ -8,7 +8,7 @@ A first-person, grid-based dungeon crawler for the **Sega Master System**.
 - **The mines:** rough rock, timber shoring, crystal veins, lanterns and rail tunnels, with an old air shaft open to a dusk sky. A lever opens the way down, and a rock golem guards it.
 - **The catacombs:** skull niches, piles of skulls and torches. The Lich King waits behind a stone door at the far end.
 
-Skeletons, giant bats, ghosts, slimes, giant spiders, a rock golem and the Lich King roam the levels, and you fight them in turn-based battles. Merchants sell better gear and run an inn. There is PSG music throughout, a title screen with an animated logo, and an ending. Progress is kept in battery-backed cartridge RAM.
+Skeletons, giant bats, ghosts, slimes, giant spiders, a rock golem and the Lich King roam the levels, and you fight them in turn-based battles. Merchants sell better gear and run an inn. People live down there too: an old guard, a pilgrim praying for her lost brother, a dwarf trapped in the mines, and the ghost of a knight. They talk with branching dialogue, give gifts, strike deals and tie into a quest across three levels. There is PSG music throughout, a title screen with an animated logo, and an ending. Progress is kept in battery-backed cartridge RAM.
 
 - You move cell by cell, but every step, strafe and 90° turn is animated as a smooth glide or rotation. There are 6 in-between frames in *smooth* mode and 3 in *quick* mode.
 - Walls, floor and ceiling are texture-mapped in real time from the live map.
@@ -53,6 +53,12 @@ Everything the game is about (levels, texture sets, monsters, items, events, tex
 - **Status screen.** Shows level, XP and next level, HP and MP, attack and defence including gear, equipment, and items.
 - **Saving.** SAVE from the pause menu writes cartridge RAM, then reads it back and checks it. At power-on, a valid save offers CONTINUE or NEW GAME, and falling in battle continues from the last save. The save is the per-level visited and opened bitmaps (256 bytes) plus a state block of about 300 bytes, behind a magic header, length and checksum. It holds only ids and counters, never pointers.
 - **Minimap.** A 5×5-cell window around you, north up, drawn with nine 8×8 tiles: wall, floor, door, locked door, stairs, and an arrow for you in four directions. Like the automap, it shows the cells you have visited and the walls next to them. Its tiles are recoloured for each texture set when you change level. It is redrawn only after you move or turn, and only on screens whose layout includes it (it's hidden on the title).
+- **NPCs.** Walk into someone, or press 1 facing them, to talk. Dialogue is shown a page at a time (1 for the next page) and can ask YES/NO questions. What people say depends on quest flags, your items, keys and gold. They can give and take items and gold, heal you, open walls, open the level's shop, or leave for good. Quest flags are saved with the game.
+  - **The old guard** in the keep's courtyard welcomes you with two potions, then gives hints depending on whether you hold the key.
+  - **Sister Mara** in the crypt's cloister is waiting for her brother Brom, who never came up from the mines.
+  - **Brom** is trapped in a corner of the mines. He gives you his locket for Mara, and for 30 gold he will blast a shortcut past the mine lever to the golem.
+  - Taking the locket back to Mara earns her blessing (full heal) and an elixir.
+  - **Sir Cedric's ghost** waits by the catacomb stairs. He gives you strength (full heal and three potions) and then fades away.
 - **Scenery.** Decorations are drawn like monsters and props, but they're fixed and stored in ROM, so they cost no RAM. Solid ones block you and monsters, and some have a message when you walk into them. The renderer takes every object within reach, then scenery in front of the camera, up to 16 billboards per frame.
 - **Automap.** It's drawn into the view framebuffer, so it costs no extra tiles. It shows visited cells in their floor's colour, the walls next to them, doors (brown), locked doors (cream), stairs (blue) and you (white, with a red mark on the side you face).
 - **HUD.** Shows HP, MP, level, keys, each kind of potion, gold and the level name, plus a two-line message area that wraps automatically. During battles it becomes the battle panel. Where everything sits comes from `tools/screens.txt`.
@@ -70,7 +76,8 @@ All content is in `tools/content.py`, and `tools/gen.py` compiles it into ROM ba
 | a texture set | a `THEMES` entry: up to 4 wall textures (each gets a map character), door, locked door and stairs textures, an optional extra wall (the mines' lever), up to 5 floor/ceiling textures, a sky, and which map characters are open cells with which floor and ceiling (or open sky). |
 | a monster | a `MONSTERS` entry: two sprite frames (the hit flash is generated), a size class, HP/attack/defence/XP/gold, flee chance, weak to fire, boss, an optional special attack, and its texts. |
 | an item | a row in `WEAPONS` or `ARMORS`, or an entry in `CONSUMABLES` (up to 3), then add it to a shop's stock or a chest. |
-| an event | an entry in a level's `events`: a cell, `once`, and a list of actions (`MSG`, `ITEM`, `KEYS`, `GOLD`, `HEAL`, `TELE`, `STAIRS`, `TAKE`, `OPEN`, `SOUND`, `WIN`). Helpers make the common ones one line: `msg`, `chest`, `stairs`, `spring`. |
+| an event | an entry in a level's `events`: a cell, `once`, and a list of actions (`MSG`, `ITEM`, `KEYS`, `GOLD`, `HEAL`, `TELE`, `STAIRS`, `TAKE`, `OPEN`, `SOUND`, `WIN`, plus the dialogue ones below). Helpers make the common ones one line: `msg`, `chest`, `stairs`, `spring`. |
+| a person | an entry in `NPCS` (name, sprite, size, talk script), then `("BROM", x, y, 1)` in a level's `objects`. Talk scripts add `SAY` (a page of dialogue), `ASK` (YES/NO with an action list for each answer), `IF` (on a flag, an item count, keys or gold, or `NOT` of those, with then/else lists), `SET`/`CLEAR` (quest flags, any UPPERCASE name, saved), `PAY`, `TAKEITEM` and `SHOP`. `TAKE` makes the NPC leave. A script runs on the level its NPC stands on, so `OPEN` and `TELE` target that level. |
 | scenery | an entry in `DECOR` (sprite, size, solid or not, optional bump message), then `("TREE", x, y)` in a level's `decor`. |
 | art | paint it with the functions in `tools/art.py`, or load a PNG with `load_png()` (walls and sprites 32×32, floors 16×16, skies 64×24; magenta is transparent). |
 
@@ -159,9 +166,9 @@ Textures are 32×32 for walls and 16×16 for floor and ceiling. Doors and stairs
 
 | Scene | Rendered fps |
 |---|---|
-| corridor walk / turn | ~5.9 |
-| wooden hall turn | ~5.3 |
-| open courtyard turn (with trees) | ~4.9 |
+| corridor walk / turn | ~5.8–5.9 |
+| wooden hall turn | ~5.2 |
+| open courtyard turn (trees, a guard) | ~4.8 |
 
 About half of each frame is the planar conversion and upload: 6 KiB of tile data at the VDP's paced write rate. Nothing is rendered while you stand still. A smooth step takes about 0.9 s, a quick step about 0.6 s.
 
@@ -170,6 +177,7 @@ About half of each frame is the planar conversion and upload: 6 KiB of tile data
 ```
 src/game.c        exploration: game loop, input, movement, events, monsters, scenery, sound (ROM bank 1)
 src/hud.c         text, screens from screens.txt, live fields, messages, minimap (ROM bank 1)
+src/script.c      the script interpreter: events, NPC dialogue, quest flags (bank 0)
 src/battle.c      turn-based battles, stats, levelling, shared menu/message UI (bank 0)
 src/menus.c       equipment, items, merchant shop + inn, status, pause menu, battery save (bank 0)
 src/state.c       the persistent game state (one contiguous block of globals)
@@ -201,19 +209,20 @@ make          # generates data, builds dungeon.sms
 make check    # content validation + balance simulation (no build)
 make test     # content checks, boot, title screen, courtyard walk, the whole
               # game start to ending, battle mechanics, shop + save/continue
-              # (incl. console reset), sound, 36 pixel-exact view checks,
+              # (incl. console reset), sound, 40 pixel-exact view checks,
               # every screen + the minimap tile for tile, benchmark, and ROMs
               # built from new content (demo_garden) and a new layout
 ```
 
 The tests run headlessly in `smstest`. They:
-- check the content compiler: ten kinds of broken content are rejected with the right message, and the demo level, monster and weapon are accepted;
+- talk to every NPC through each dialogue branch with the pad: gifts given once, hints that change with your keys, walking into someone, a deal refused for lack of gold, declined, then made (gold paid and the wall really opened in the live map), the locket carried from the mines back to the crypt, and the knight leaving. Every line shown and every quest flag is checked;
+- check the content compiler: twelve kinds of broken content (including a quest flag that's tested but never set, and an NPC that cuts a level in two) are rejected with the right message, and the demo level, monster and weapon are accepted;
 - play the whole game using only the pad, through all four levels: secret wall → key → locked door → crypt → stairs → mines → lever → rock golem → catacombs → boss door → Lich King → crown → ending → title. It reads the maps and monsters from `content.py`, uses path-finding, and fights every monster on the route;
 - check the title screen (logo over the turning view, title music, press 1 to start);
 - check the explore, status and title screens tile for tile against `screens.txt`, read straight from VRAM: every literal, frame piece and blank, plus the live fields. Then check the minimap against a model of its rules after walking and turning, and that walking into a tree is blocked and shows its message. The same tests then pass on a ROM built from the alternative layout, along with a pixel-exact view where that layout puts it;
 - buy a weapon, armour, a potion, an ether and a night at the inn. Then show the status screen, save, spoil the state, die and continue: everything comes back from cartridge RAM. Then reset the console and CONTINUE from the title;
 - check battle mechanics at normal stats: two skeletons → victory, XP, gold and level-up; HEAL, potion and FIRE against bats; running away; defeat and restart;
-- compare emulator screenshots pixel-for-pixel with `tools/simrender.py` (which picks scenery the same way the game does), including billboards, scenery, occlusion, doors and stairs, and views in every texture set (crypt cloister, window and gate; mines tunnel, shaft, lever and crystals; catacomb corridors) and the slime and Lich battles;
+- compare emulator screenshots pixel-for-pixel with `tools/simrender.py` (which picks scenery the same way the game does), including billboards, scenery, all four NPCs, occlusion, doors and stairs, and views in every texture set (crypt cloister, window and gate; mines tunnel, shaft, lever and crystals; catacomb corridors) and the slime and Lich battles;
 - drive the pad from the start cell into the courtyard;
 - check step and bump sounds in the PSG log;
 - assert that no VRAM write happens faster than the VDP allows during active display.
@@ -224,7 +233,7 @@ Not verified: real hardware, and PAL consoles. Nothing in the code depends on 60
 
 VRAM: tiles 0–383 hold the two view buffers, 384–440 the HUD font and frames, and 441–447 and 496–497 the minimap. Tiles 496–503 sit in name-table rows 24–27, which a 192-line display never shows.
 
-RAM: the chunky framebuffer is at 0xC400. Per-frame tables and the live map are at 0xD400–0xDA7F. The level state (a visited bitmap and an opened-cells bitmap per level, 64 bytes each) starts at 0xDB00. The stack sits above 0xDE00 and was measured at under 100 bytes deep. The rest of the save is one contiguous block of C globals (`state.c`, from `state_begin` to `state_end`). The save writes the level state and that block as one checksummed stream. About 78 bytes of C globals are free.
+RAM: the chunky framebuffer is at 0xC400. Per-frame tables and the live map are at 0xD400–0xDA7F. The level state (a visited bitmap and an opened-cells bitmap per level, 64 bytes each) starts at 0xDB00. The stack sits above 0xDE00 and was measured at under 100 bytes deep. The rest of the save is one contiguous block of C globals (`state.c`, from `state_begin` to `state_end`). The save writes the level state and that block as one checksummed stream. About 45 bytes of C globals are free.
 
 ROM: 1 MiB (43 of 64 banks used). The layout is computed by the generator from the content:
 - Banks 0–1: code.
@@ -238,7 +247,7 @@ Rendering borrows the 0x4000 window (slot 1) for textures, and the VBlank handle
 - **Bank 0:** the renderer, the handler (`core.c`), SMSlib, the battle and menu code, and the name tables the handler reads. Cartridge RAM is paged into slot 2 only while saving or loading, between frames.
 - **ROM bank 1 (0x4000):** the exploration logic, the HUD and screen code, and the content tables. The renderer puts bank 1 back before it returns.
 
-The build checks every limit (bank 0 and bank 1 code, the save block, RAM globals). About 2.2 KB is free in bank 0 and 1.1 KB in bank 1. A new level costs ROM only (its map goes in the data bank, its texture set in new banks), plus 64 bytes of RAM, up to 12 levels.
+The build checks every limit (bank 0 and bank 1 code, the save block, RAM globals). About 0.7 KB is free in bank 0 and 1.4 KB in bank 1. That's tight: the next big feature should first move code or tables into a banked area. A new level costs ROM only (its map goes in the data bank, its texture set in new banks), plus 64 bytes of RAM, up to 12 levels.
 
 **Balance** comes from `tools/balance.py`, which plays every chest, merchant, spring and monster group on the way, with the same battle rules as `battle.c` (3,000 runs per style):
 

@@ -243,14 +243,14 @@ def check_text(text, where, lines=2):
 SIZE_NAMES = list(C.SIZES)
 SPR_CLASS = [C.SIZES[k] for k in SIZE_NAMES]
 need(len(SPR_CLASS) <= 5, "at most 5 sprite SIZES (scale tables share the pose banks)")
-need(not set(C.MONSTERS) & set(C.PROPS) and not set(C.DECOR) & (set(C.MONSTERS) | set(C.PROPS)),
-     "MONSTERS, PROPS and DECOR need different names")
-KINDS = list(C.MONSTERS) + list(C.PROPS) + list(C.DECOR)
+NPCS = getattr(C, "NPCS", {})
+KINDS = list(C.MONSTERS) + list(C.PROPS) + list(NPCS) + list(C.DECOR)
+need(len(KINDS) == len(set(KINDS)), "MONSTERS, PROPS, NPCS and DECOR need different names")
 NMON = len(C.MONSTERS)
 OBJKIND = {k: i + 1 for i, k in enumerate(KINDS)}
 SPRITES, KIND_FRAME, KIND_CLS = [], {}, {}
 for k in KINDS:
-    d = C.MONSTERS.get(k) or C.PROPS.get(k) or C.DECOR[k]
+    d = C.MONSTERS.get(k) or C.PROPS.get(k) or NPCS.get(k) or C.DECOR[k]
     need(d["size"] in C.SIZES, f"{k}: unknown size {d['size']!r}")
     KIND_CLS[k] = SIZE_NAMES.index(d["size"])
     KIND_FRAME[k] = len(SPRITES)
@@ -261,7 +261,7 @@ for k in KINDS:
         SPRITES.append(d["sprite"])
 for i, s_ in enumerate(SPRITES):
     need(np.shape(s_) == (32, 32), f"sprite frame {i}: must be 32x32")
-KF_MONSTER, KF_BLOCKS, KF_BOSS, KF_SHOP = 1, 2, 4, 8
+KF_MONSTER, KF_BLOCKS, KF_BOSS, KF_SHOP, KF_TALK = 1, 2, 4, 8, 16
 ARMOR_DIV = {"full": 1, "half": 2, "none": 0}
 
 # ---- items
@@ -350,7 +350,10 @@ SONG_NAMES = [s[0] for s in C.SONGS]
 for need_song in ("TITLE", "BATTLE", "BOSS", "VICTORY", "GAMEOVER", "ENDING"):
     need(need_song in SONG_NAMES, f"SONGS needs {need_song}")
 OPS = {"END": 0, "MSG": 1, "ITEM": 2, "KEYS": 3, "GOLD": 4, "HEAL": 5, "TELE": 6, "STAIRS": 7,
-       "TAKE": 8, "OPEN": 9, "SOUND": 10, "WIN": 11}
+       "TAKE": 8, "OPEN": 9, "SOUND": 10, "WIN": 11,
+       # dialogue and quests (NPC talk scripts, but events can use them too)
+       "SAY": 12, "ASK": 13, "JMP": 14, "IFFLAG": 15, "IFITEM": 16, "IFGOLD": 17, "SET": 18, "CLEAR": 19,
+       "PAY": 20, "TAKEITEM": 21, "SHOP": 22}
 MESSAGES = []
 
 
@@ -361,11 +364,109 @@ def msg_id(text, where):
     return MESSAGES.index(text)
 
 
+FLAG_IDS, FLAGS_SET, FLAGS_TESTED = {}, set(), set()
+
+
+def flag_id(name, where):
+    need(isinstance(name, str) and name.isupper(), f"{where}: flag names are UPPERCASE words, not {name!r}")
+    if name not in FLAG_IDS:
+        FLAG_IDS[name] = len(FLAG_IDS)
+    need(len(FLAG_IDS) <= 32, "at most 32 quest flags")
+    return FLAG_IDS[name]
+
+
+def compile_acts(acts, ctx, base, top=True):
+    """actions -> bytecode (OP_* in gen.h).  Branches (IF, ASK) hold lists of
+    actions; jumps are absolute offsets into ev_script, so `base` is where this
+    code will start.  ctx: the level and cell the script runs on."""
+    ew, m, is_open = ctx["ew"], ctx["m"], ctx["is_open"]
+    code = []
+    def here():
+        return base + len(code)
+    def addr(v):
+        return [v & 255, v >> 8]
+    def branch(head, yes, no):
+        """head ends with a 2-byte 'jump if false' address, patched here"""
+        code.extend(head + [0, 0])
+        patch = len(code) - 2
+        code.extend(compile_acts(yes, ctx, here(), False))
+        if no:
+            code.extend([OPS["JMP"], 0, 0])
+            patch2 = len(code) - 2
+            code[patch:patch + 2] = addr(here())
+            code.extend(compile_acts(no, ctx, here(), False))
+            code[patch2:patch2 + 2] = addr(here())
+        else:
+            code[patch:patch + 2] = addr(here())
+    for a in acts:
+        op = a[0]
+        need(op in OPS and op not in ("END", "JMP", "IFFLAG", "IFITEM", "IFGOLD") or op == "IF",
+             f"{ew}: unknown action {op!r}")
+        if op == "IF":
+            cond, yes, no = a[1], a[2], (a[3] if len(a) > 3 else [])
+            while cond[0] == "NOT":
+                cond, yes, no = cond[1], no, yes
+            if cond[0] == "FLAG":
+                f = flag_id(cond[1], ew)
+                FLAGS_TESTED.add(cond[1])
+                head = [OPS["IFFLAG"], f]
+            elif cond[0] in ("ITEM", "KEYS"):
+                if cond[0] == "ITEM":
+                    need(cond[1] in CONS, f"{ew}: IF on unknown item {cond[1]!r}")
+                head = [OPS["IFITEM"], 0xFE if cond[0] == "KEYS" else CONS.index(cond[1]),
+                        cond[-1]]
+            elif cond[0] == "GOLD":
+                head = [OPS["IFGOLD"]] + addr(cond[1])
+            else:
+                raise ContentError(f"{ew}: unknown condition {cond!r} (FLAG, ITEM, KEYS, GOLD, NOT)")
+            branch(head, yes, no)
+            continue
+        if op == "ASK":
+            branch([OPS["ASK"], msg_id(a[1], ew)], a[2], a[3] if len(a) > 3 else [])
+            continue
+        code.append(OPS[op])
+        if op in ("MSG", "SAY"):
+            code.append(msg_id(a[1], ew))
+        elif op in ("ITEM", "TAKEITEM"):
+            need(a[1] in CONS, f"{ew}: unknown item {a[1]!r}")
+            code += [CONS.index(a[1]), a[2]]
+        elif op in ("KEYS",):
+            code.append(a[1])
+        elif op in ("GOLD", "PAY"):
+            need(0 < a[1] < 65536, f"{ew}: gold")
+            code += addr(a[1])
+        elif op in ("SET", "CLEAR"):
+            code.append(flag_id(a[1], ew))
+            FLAGS_SET.add(a[1])
+        elif op == "TELE":
+            need(is_open(a[1], a[2]), f"{ew}: teleport target is a wall")
+            code += [a[1], a[2], a[3] & 3]
+            ARRIVALS[ctx["li"]].append((a[1], a[2]))
+        elif op == "STAIRS":
+            tl = LEVEL_IDS.index(a[1])
+            tm = C.LEVELS[tl]["map"]
+            need(tm[a[3]][a[2]] not in THEME[C.LEVELS[tl]["theme"]]["walls"] - set("DLX"),
+                 f"{ew}: stairs arrive in a wall")
+            code += [tl, a[2], a[3], a[4] & 3]
+        elif op == "TAKE":
+            need(any((ox, oy) == (ctx["x"], ctx["y"]) for _, ox, oy, _ in ctx["objs"]), f"{ew}: TAKE but no object here")
+        elif op == "OPEN":
+            need(not is_open(a[1], a[2]) and m[a[2]][a[1]] != 'S', f"{ew}: OPEN target must be a wall")
+            code += [a[1], a[2]]
+            ctx["opened"].add((a[1], a[2]))
+        elif op == "SOUND":
+            need(a[1] in SOUNDS, f"{ew}: unknown sound {a[1]!r}")
+            code.append(SOUNDS[a[1]])
+    if top:
+        code.append(OPS["END"])
+    return code
+
+
 START_L = LEVEL_IDS.index(C.START[0])
 START = (START_L,) + tuple(C.START[1:])
 MAX_VIS = 16
 EV_ROWS, EV_SCRIPT, EV_START, LEVEL_BYTES, ARRIVALS = [], [], [0], [], {i: [] for i in range(len(C.LEVELS))}
-DECOR_ROWS = []
+DECOR_ROWS, OBJ_TALK = [], []
 ARRIVALS[START_L].append(START[1:3])
 for li, L in enumerate(C.LEVELS):
     for e in L["events"]:
@@ -408,6 +509,9 @@ for li, L in enumerate(C.LEVELS):
         if C.DECOR[k].get("blocks"):
             solid.add((x, y))
             need(not any(e["at"] == (x, y) for e in L["events"]), f"{where}: event at {x},{y} under a solid {k}")
+    for k, ox, oy, n in objs:               # merchants and people stand in the way too
+        if k in NPCS or C.PROPS.get(k, {}).get("blocks"):
+            solid.add((ox, oy))
     # events
     opened = set()
     for e in L["events"]:
@@ -415,46 +519,20 @@ for li, L in enumerate(C.LEVELS):
         ew = f"{where} event at {x},{y}"
         need(0 < x < 15 and 0 <= y < 16, f"{ew}: off the map")
         need(sum(1 for e2 in L["events"] if e2["at"] == (x, y)) == 1, f"{ew}: two events on one cell")
-        code = []
-        for a in e["do"]:
-            op = a[0]
-            need(op in OPS and op != "END", f"{ew}: unknown action {op!r}")
-            code.append(OPS[op])
-            if op == "MSG":
-                code.append(msg_id(a[1], ew))
-            elif op == "ITEM":
-                need(a[1] in CONS, f"{ew}: unknown item {a[1]!r}")
-                code += [CONS.index(a[1]), a[2]]
-            elif op in ("KEYS",):
-                code.append(a[1])
-            elif op == "GOLD":
-                need(0 < a[1] < 65536, f"{ew}: gold")
-                code += [a[1] & 255, a[1] >> 8]
-            elif op == "TELE":
-                need(is_open(a[1], a[2]), f"{ew}: teleport target is a wall")
-                code += [a[1], a[2], a[3] & 3]
-                ARRIVALS[li].append((a[1], a[2]))
-            elif op == "STAIRS":
-                tl = LEVEL_IDS.index(a[1])
-                tm = C.LEVELS[tl]["map"]
-                need(tm[a[3]][a[2]] not in THEME[C.LEVELS[tl]["theme"]]["walls"] - set("DLX"),
-                     f"{ew}: stairs arrive in a wall")
-                code += [tl, a[2], a[3], a[4] & 3]
-            elif op == "TAKE":
-                need(any((ox, oy) == (x, y) for _, ox, oy, _ in objs), f"{ew}: TAKE but no object here")
-            elif op == "OPEN":
-                need(not is_open(a[1], a[2]) and m[a[2]][a[1]] != 'S', f"{ew}: OPEN target must be a wall")
-                code += [a[1], a[2]]
-                opened.add((a[1], a[2]))
-            elif op == "SOUND":
-                need(a[1] in SOUNDS, f"{ew}: unknown sound {a[1]!r}")
-                code.append(SOUNDS[a[1]])
-        code.append(0)
+        code = compile_acts(e["do"], dict(ew=ew, li=li, m=m, is_open=is_open, objs=objs, opened=opened, x=x, y=y),
+                            len(EV_SCRIPT))
         if m[y][x] == 'S':
             need(any(a[0] == "STAIRS" for a in e["do"]), f"{ew}: an event on stairs must use STAIRS")
         EV_ROWS.append((x, y, 1 if e.get("once") else 0, len(EV_SCRIPT)))
         EV_SCRIPT += code
     EV_START.append(len(EV_ROWS))
+    for k, ox, oy, n in objs:               # what each person says, compiled for where they stand
+        if k in NPCS:
+            OBJ_TALK.append(len(EV_SCRIPT))
+            EV_SCRIPT += compile_acts(NPCS[k]["talk"], dict(ew=f"{where} {k} at {ox},{oy}", li=li, m=m, is_open=is_open,
+                                                            objs=objs, opened=opened, x=ox, y=oy), len(EV_SCRIPT))
+        else:
+            OBJ_TALK.append(0xFFFF)
     for y in range(16):
         for x in range(16):
             if m[y][x] == 'S':
@@ -484,6 +562,11 @@ for li, L in enumerate(C.LEVELS):
     if any(k == "MERCHANT" or C.PROPS.get(k, {}).get("shop") for k, *_ in objs):
         need(L.get("shop"), f"{where}: a merchant but no shop")
 NEV = len(EV_ROWS)
+for f_ in sorted(FLAGS_TESTED - FLAGS_SET):
+    raise ContentError(f"quest flag {f_} is tested but nothing ever SETs it")
+for k, d in NPCS.items():
+    need(len(d["name"]) <= 14 and not set(d["name"]) - FONTSET, f"NPC {k}: name at most 14 font characters")
+    need(d.get("talk"), f"NPC {k}: needs a talk script")
 need(NEV <= 128, "at most 128 events (ev_done bits)")
 need(len(EV_SCRIPT) < 65536, "event scripts too long")
 NOBJ = sum(len(L.get("objects", [])) for L in C.LEVELS)
@@ -1126,6 +1209,7 @@ def report():
           f"{len(C.PROPS)} props, {len(C.WEAPONS)} weapons, {len(C.ARMORS)} armours, {len(CONS)} consumables")
     print(f"         {NEV} events ({len(EV_SCRIPT)} script bytes), {len(MESSAGES)} messages, {NOBJ} objects, "
           f"{len(SPRITES)} sprite frames in {NSPRBANK} banks, ROM {NBANKS} banks")
+    print(f"         {len(NPCS)} NPCs, {len(FLAG_IDS)} quest flags ({', '.join(FLAG_IDS) or 'none'})")
     print(f"         {NDECOR} decorations; screens: view at {VIEW_TX},{VIEW_TY}, minimap "
           + (f"{MM[2]}x{MM[3]} at {MM[0]},{MM[1]}" if MM[2] else "off") + f", message width {MSG_W}")
 
@@ -1137,7 +1221,8 @@ def emit_tables():
     H.append(f"#define START_L {START[0]}\n#define START_X {START[1]}\n#define START_Y {START[2]}\n#define START_F {START[3]}")
     for k, v in OBJKIND.items():
         H.append(f"#define OBJ_{k} {v}")
-    H.append(f"#define KF_MONSTER {KF_MONSTER}\n#define KF_BLOCKS {KF_BLOCKS}\n#define KF_BOSS {KF_BOSS}\n#define KF_SHOP {KF_SHOP}")
+    H.append(f"#define KF_MONSTER {KF_MONSTER}\n#define KF_BLOCKS {KF_BLOCKS}\n#define KF_BOSS {KF_BOSS}\n#define KF_SHOP {KF_SHOP}\n#define KF_TALK {KF_TALK}")
+    H.append(f"#define NFLAGS {len(FLAG_IDS)}\n" + "".join(f"#define FLAG_{k} {v}\n" for k, v in FLAG_IDS.items()))
     for k, v in OPS.items():
         H.append(f"#define OP_{k} {v}")
     H.append(f"#define M_DOOR {DOOR_B}\n#define M_LOCKED {LOCKED_B}\n#define M_STAIRS {STAIRS_B}\n#define M_SECRET {SECRET_B}")
@@ -1174,6 +1259,7 @@ extern const unsigned char theme_kinds[];             /* 128 per theme: cell kin
 extern const unsigned char theme_bank[];              /* 3 per theme: floor, walls, doors      */
 extern const unsigned char theme_mapcol[];            /* 32 per theme: automap colour per map byte */
 extern const unsigned char obj_init[NOBJ * 5];
+extern const unsigned int obj_talk[NOBJ];          /* NPC talk script (ev_script offset) or 0xFFFF */
 extern const char * const weapon_name[NWEAPONS];
 extern const char * const armor_name[NARMORS];
 extern const unsigned char weapon_atk[NWEAPONS], armor_def[NARMORS];
@@ -1205,6 +1291,11 @@ extern const char * const text_ending[3];""")
             md = C.MONSTERS[k]
             fl.append(KF_MONSTER | KF_BLOCKS | (KF_BOSS if md.get("boss") else 0))
             bu.append(0xFF)
+        elif k in NPCS:
+            fl.append(KF_BLOCKS | KF_TALK)
+            bu.append(0xFF)
+            cl.append(KIND_CLS[k]); fr.append(KIND_FRAME[k])
+            continue
         else:
             p = C.PROPS.get(k) or C.DECOR[k]
             fl.append((KF_BLOCKS if p.get("blocks") else 0) | (KF_SHOP if p.get("shop") else 0))
@@ -1233,6 +1324,7 @@ extern const char * const text_ending[3];""")
         for k, x, y, n in L.get("objects", []):
             objs += [OBJKIND[k], li, x, y, n]
     S_.append(c_array("obj_init", objs))
+    S_.append(c_array("obj_talk", OBJ_TALK, "unsigned int"))
     S_.append(c_strings("weapon_name", [w[0] for w in C.WEAPONS]) + c_strings("armor_name", [a[0] for a in C.ARMORS]))
     S_.append(c_array("weapon_atk", [w[1] for w in C.WEAPONS]) + c_array("armor_def", [a[1] for a in C.ARMORS]))
     S_.append(c_array("weapon_cost", [w[2] for w in C.WEAPONS], "unsigned int") +
@@ -1263,6 +1355,7 @@ def write_meta():
                 maps=[list(lb) for lb in LEVEL_BYTES], spr_bank=SPRBANK, pose_bank0=POSEBANK0, messages=MESSAGES,
                 objects=[(k, li, x, y, n) for li, L in enumerate(C.LEVELS) for k, x, y, n in L.get("objects", [])],
                 decor=[(k, li, x, y) for li, L in enumerate(C.LEVELS) for k, x, y in L.get("decor", [])],
+                flags=FLAG_IDS,
                 view=[VIEW_TX, VIEW_TY], minimap=list(MM), mm_tiles=MM_TILES,
                 font=FONTCHARS, t_font=T_FONT, t_bg=T_BG, t_frame=T_FRAME,
                 screen_ops={nm: screen_ops(nm) for nm in SCREEN_NAMES}, screen_rows={nm: SCR[nm] for nm in SCREEN_NAMES},

@@ -9,6 +9,7 @@ unsigned char state_begin;           /* marks the start of the saved block     *
 unsigned char level, px, py, pf;     /* level, resting cell, facing (0 N,1 E,2 S,3 W) */
 unsigned char hp, maxhp, mp, maxmp, plv, patk, pdef;
 unsigned char items[NCONS], nkeys, weapon, armor;
+unsigned char quest_flags[4];           /* NPC / quest flags (content: SET, IF FLAG) */
 unsigned int xp, gold;
 unsigned char won, quick_mode;
 unsigned char obj_type[NOBJ], obj_lvl[NOBJ], obj_x[NOBJ], obj_y[NOBJ], obj_n[NOBJ], obj_stun[NOBJ];

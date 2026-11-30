@@ -613,55 +613,75 @@
    "cls": 1,
    "frame": 24
   },
-  "TREE": {
+  "GUARD": {
    "id": 12,
-   "cls": 4,
+   "cls": 0,
    "frame": 25
   },
-  "COLUMN": {
+  "MARA": {
    "id": 13,
-   "cls": 4,
+   "cls": 0,
    "frame": 26
   },
-  "STATUE": {
+  "BROM": {
    "id": 14,
-   "cls": 0,
+   "cls": 3,
    "frame": 27
   },
-  "BARREL": {
+  "CEDRIC": {
    "id": 15,
-   "cls": 3,
+   "cls": 0,
    "frame": 28
   },
-  "GRAVE": {
+  "TREE": {
    "id": 16,
-   "cls": 3,
+   "cls": 4,
    "frame": 29
   },
-  "CANDLES": {
+  "COLUMN": {
    "id": 17,
-   "cls": 0,
+   "cls": 4,
    "frame": 30
   },
-  "CART": {
+  "STATUE": {
    "id": 18,
-   "cls": 3,
+   "cls": 0,
    "frame": 31
   },
-  "CRYSTALS": {
+  "BARREL": {
    "id": 19,
    "cls": 3,
    "frame": 32
   },
-  "BRAZIER": {
+  "GRAVE": {
    "id": 20,
-   "cls": 0,
+   "cls": 3,
    "frame": 33
   },
-  "BONES": {
+  "CANDLES": {
    "id": 21,
-   "cls": 1,
+   "cls": 0,
    "frame": 34
+  },
+  "CART": {
+   "id": 22,
+   "cls": 3,
+   "frame": 35
+  },
+  "CRYSTALS": {
+   "id": 23,
+   "cls": 3,
+   "frame": 36
+  },
+  "BRAZIER": {
+   "id": 24,
+   "cls": 0,
+   "frame": 37
+  },
+  "BONES": {
+   "id": 25,
+   "cls": 1,
+   "frame": 38
   }
  },
  "maps": [
@@ -1708,6 +1728,11 @@
   "A CHEST! 2 POTIONS|AND 15 GOLD",
   "A CHEST! A POTION|AND 40 GOLD",
   "YOU DESCEND INTO THE|CRYPT...",
+  "THAT KEY OPENS THE DOOR|BY THE STAIRS. GO!",
+  "THE EAST WALL OF THE HALL|SOUNDS HOLLOW, THEY SAY.",
+  "OLD GUARD: WELCOME, HERO.|FEW COME THIS WAY NOW.",
+  "THE LICH KING TOOK OUR|CROWN AND FLED BELOW.",
+  "TAKE THESE POTIONS. YOU|WILL NEED THEM.",
   "THE AIR IS COLD AND STILL",
   "A SHIMMERING LIGHT CARRIES|YOU AWAY!",
   "A NARROW STAIR WINDS DOWN|INTO THE OLD MINES...",
@@ -1716,6 +1741,13 @@
   "A CHEST! 3 POTIONS|AND 60 GOLD",
   "A CHEST! A POTION|AND 90 GOLD",
   "YOU CLIMB BACK TO THE KEEP",
+  "MARA: BROM LIVES! MAY THE|LIGHT GUIDE YOU, FRIEND.",
+  "MARA: MY BROTHER'S LOCKET!|THEN HE LIVES!",
+  "TAKE MY BLESSING, AND|THIS ELIXIR. BLESS YOU.",
+  "MARA: BROM IS SOMEWHERE|IN THE MINES BELOW...",
+  "SISTER MARA: I CAME HERE|TO PRAY FOR MY BROTHER.",
+  "BROM WORKED THE OLD MINES|BELOW. HE NEVER CAME UP.",
+  "IF YOU FIND HIM, TELL ME.|I WILL WAIT HERE.",
   "THE AIR SMELLS OF DUST|AND OLD LAMP OIL",
   "YOU CLIMB BACK TO THE CRYPT",
   "DUSK LIGHT FALLS DOWN AN|OLD AIR SHAFT",
@@ -1726,6 +1758,13 @@
   "A CHEST! AN ELIXIR|AND 50 GOLD",
   "AN UNDERGROUND SPRING.|YOU FEEL RESTORED",
   "STEPS CUT IN THE ROCK|LEAD DOWN TO THE DEAD...",
+  "BROM: A LIVING SOUL! THE|GOLEM TRAPPED ME HERE.",
+  "TAKE MY LOCKET TO MY|SISTER MARA. SHE'LL KNOW.",
+  "BROM: MIND THE GOLEM,|FRIEND. HIT IT HARD.",
+  "FOR 30 GOLD I'LL BLAST A|WAY TO THE GOLEM. DEAL?",
+  "BOOM! THE WALL BY THE|RAILS IS GONE.",
+  "YOU'RE SHORT. COME BACK|WITH 30 GOLD.",
+  "SUIT YOURSELF. THERE'S A|LEVER WEST, IF IT WORKS.",
   "BONES LINE THE WALLS.|SOMETHING WATCHES YOU",
   "YOU CLIMB BACK TO THE MINES",
   "A BLESSED FONT. YOUR|STRENGTH RETURNS",
@@ -1733,6 +1772,9 @@
   "A CHEST! 3 POTIONS|AND 80 GOLD",
   "AN ICY VOICE: TURN BACK,|MORTAL. THE CROWN IS MINE",
   "THE LOST CROWN IS YOURS!",
+  "SIR CEDRIC: I FELL TO THE|LICH KING LONG AGO.",
+  "HIS SOUL FIRE BURNS. HERE,|MY LAST GIFT TO THE LIVING.",
+  "NOW GO, AND END HIS REIGN.|I CAN REST AT LAST...",
   "THE MERCHANT SMILES.|PRESS 1 TO TRADE",
   "AN OLD APPLE TREE",
   "A STATUE OF A FORGOTTEN|KING",
@@ -1804,6 +1846,13 @@
    1
   ],
   [
+   "GUARD",
+   0,
+   10,
+   8,
+   1
+  ],
+  [
    "CHEST",
    1,
    1,
@@ -1867,6 +1916,13 @@
    1
   ],
   [
+   "MARA",
+   1,
+   7,
+   9,
+   1
+  ],
+  [
    "MERCHANT",
    2,
    13,
@@ -1927,6 +1983,13 @@
    2,
    10,
    1,
+   1
+  ],
+  [
+   "BROM",
+   2,
+   1,
+   13,
    1
   ],
   [
@@ -2005,6 +2068,13 @@
    14,
    5,
    3
+  ],
+  [
+   "CEDRIC",
+   3,
+   12,
+   14,
+   1
   ]
  ],
  "decor": [
@@ -2153,6 +2223,14 @@
    11
   ]
  ],
+ "flags": {
+  "MET_GUARD": 0,
+  "LOCKET_RETURNED": 1,
+  "HAVE_LOCKET": 2,
+  "MET_MARA": 3,
+  "MET_BROM": 4,
+  "SHORTCUT": 5
+ },
  "view": [
   8,
   3

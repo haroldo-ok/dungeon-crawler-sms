@@ -13,6 +13,8 @@ matching code change.  To add content:
   * an event     -> add to a level's "events" (helpers below, or a raw dict
                     with a list of actions).
   * scenery      -> add to DECOR and place it in a level's "decor".
+  * a person     -> add to NPCS (sprite + talk script) and place it in a
+                    level's "objects"; quests are flags set and tested there.
   * screen layout -> tools/screens.txt.
 
 `python3 tools/gen.py --check` validates everything (map reachability, event
@@ -127,6 +129,64 @@ PROPS = {
     "CROWN": dict(sprite=spr_crown(), size="small"),
 }
 
+# ============================================================================ people
+# NPCs stand where a level's "objects" puts them, block the way, and talk when
+# you walk into them or press 1 facing them.  "talk" is a script: the event
+# actions (below) plus the dialogue ones:
+#   ("SAY", text)                  a line of dialogue; waits for button 1
+#   ("ASK", text, yes, no)         a YES / NO question; yes / no are action lists
+#   ("IF", cond, then, else)       cond: ("FLAG", name), ("ITEM", id, n),
+#                                  ("KEYS", n), ("GOLD", n), ("NOT", cond)
+#   ("SET", flag) ("CLEAR", flag)  quest flags: any UPPERCASE name, saved
+#   ("PAY", n) ("TAKEITEM", id, n) take gold / items
+#   ("SHOP",)                      trade with this level's shop
+#   ("TAKE",)                      the NPC leaves for good
+# Scripts run for the level the NPC stands on (OPEN, TELE work there).
+NPCS = {
+    "GUARD": dict(name="OLD GUARD", sprite=spr_guard(), size="standing", talk=[
+        ("IF", ("NOT", ("FLAG", "MET_GUARD")), [
+            ("SAY", "OLD GUARD: WELCOME, HERO.|FEW COME THIS WAY NOW."),
+            ("SAY", "THE LICH KING TOOK OUR|CROWN AND FLED BELOW."),
+            ("SAY", "TAKE THESE POTIONS. YOU|WILL NEED THEM."),
+            ("ITEM", "POTION", 2), ("SOUND", "PICKUP"), ("SET", "MET_GUARD")],
+         [("IF", ("KEYS", 1),
+           [("SAY", "THAT KEY OPENS THE DOOR|BY THE STAIRS. GO!")],
+           [("SAY", "THE EAST WALL OF THE HALL|SOUNDS HOLLOW, THEY SAY.")])])]),
+    "MARA": dict(name="SISTER MARA", sprite=spr_pilgrim(), size="standing", talk=[
+        ("IF", ("FLAG", "LOCKET_RETURNED"),
+         [("SAY", "MARA: BROM LIVES! MAY THE|LIGHT GUIDE YOU, FRIEND.")],
+         [("IF", ("FLAG", "HAVE_LOCKET"), [
+             ("SAY", "MARA: MY BROTHER'S LOCKET!|THEN HE LIVES!"),
+             ("SAY", "TAKE MY BLESSING, AND|THIS ELIXIR. BLESS YOU."),
+             ("HEAL",), ("ITEM", "ELIXIR", 1), ("SOUND", "MAGIC"),
+             ("CLEAR", "HAVE_LOCKET"), ("SET", "LOCKET_RETURNED")],
+          [("IF", ("NOT", ("FLAG", "MET_MARA")), [
+              ("SAY", "SISTER MARA: I CAME HERE|TO PRAY FOR MY BROTHER."),
+              ("SAY", "BROM WORKED THE OLD MINES|BELOW. HE NEVER CAME UP."),
+              ("SAY", "IF YOU FIND HIM, TELL ME.|I WILL WAIT HERE."),
+              ("SET", "MET_MARA")],
+           [("SAY", "MARA: BROM IS SOMEWHERE|IN THE MINES BELOW...")])])])]),
+    "BROM": dict(name="BROM", sprite=spr_miner(), size="low", talk=[
+        ("IF", ("NOT", ("FLAG", "MET_BROM")), [
+            ("SAY", "BROM: A LIVING SOUL! THE|GOLEM TRAPPED ME HERE."),
+            ("SAY", "TAKE MY LOCKET TO MY|SISTER MARA. SHE'LL KNOW."),
+            ("SOUND", "PICKUP"), ("SET", "HAVE_LOCKET"), ("SET", "MET_BROM")]),
+        ("IF", ("FLAG", "SHORTCUT"),
+         [("SAY", "BROM: MIND THE GOLEM,|FRIEND. HIT IT HARD.")],
+         [("ASK", "FOR 30 GOLD I'LL BLAST A|WAY TO THE GOLEM. DEAL?",
+           [("IF", ("GOLD", 30),
+             [("PAY", 30), ("OPEN", 8, 12), ("SET", "SHORTCUT"), ("SOUND", "DOOR"),
+              ("SAY", "BOOM! THE WALL BY THE|RAILS IS GONE.")],
+             [("SAY", "YOU'RE SHORT. COME BACK|WITH 30 GOLD.")])],
+           [("SAY", "SUIT YOURSELF. THERE'S A|LEVER WEST, IF IT WORKS.")])])]),
+    "CEDRIC": dict(name="SIR CEDRIC", sprite=spr_ghost_knight(), size="standing", talk=[
+        ("SAY", "SIR CEDRIC: I FELL TO THE|LICH KING LONG AGO."),
+        ("SAY", "HIS SOUL FIRE BURNS. HERE,|MY LAST GIFT TO THE LIVING."),
+        ("HEAL",), ("ITEM", "POTION", 3), ("SOUND", "MAGIC"),
+        ("SAY", "NOW GO, AND END HIS REIGN.|I CAN REST AT LAST..."),
+        ("TAKE",)]),
+}
+
 # decorations: scenery drawn like props, but fixed in place and kept in ROM
 # (no RAM per piece).  blocks: you can't walk through it (nor can monsters);
 # bump: message when you walk into it.
@@ -236,7 +296,7 @@ LEVELS = [
                  stairs(14, 15, "CRYPT", 14, 14, 0, "YOU DESCEND INTO THE|CRYPT...")],
          objects=[("KEY", 14, 1, 1), ("CHEST", 3, 3, 1), ("CHEST", 14, 12, 1),
                   ("SKEL", 6, 13, 1), ("SKEL", 11, 11, 2), ("BAT", 1, 10, 2), ("BAT", 10, 7, 3),
-                  ("SKEL", 13, 2, 1), ("MERCHANT", 12, 9, 1)],
+                  ("SKEL", 13, 2, 1), ("MERCHANT", 12, 9, 1), ("GUARD", 10, 8, 1)],
          decor=[("TREE", 5, 9), ("TREE", 12, 7), ("TREE", 6, 10), ("TREE", 11, 10),
                 ("BARREL", 11, 1), ("BARREL", 11, 3)],
          shop=dict(weapons=3, armors=3, goods=["POTION", "ETHER"], inn=8)),
@@ -268,7 +328,7 @@ LEVELS = [
                  stairs(14, 15, "KEEP", 14, 14, 0, "YOU CLIMB BACK TO THE KEEP")],
          objects=[("CHEST", 1, 7, 1), ("CHEST", 12, 9, 1), ("MERCHANT", 13, 9, 1),
                   ("GHOST", 13, 7, 1), ("GHOST", 3, 11, 2), ("SKEL", 6, 1, 2), ("BAT", 14, 4, 3),
-                  ("SKEL", 8, 13, 2), ("GHOST", 10, 3, 1)],
+                  ("SKEL", 8, 13, 2), ("GHOST", 10, 3, 1), ("MARA", 7, 9, 1)],
          decor=[("COLUMN", 6, 7), ("COLUMN", 9, 7), ("COLUMN", 6, 9), ("COLUMN", 9, 9), ("GRAVE", 6, 8),
                 ("STATUE", 3, 9), ("CANDLES", 3, 3), ("CANDLES", 14, 9)],
          shop=dict(weapons=3, armors=3, goods=["POTION", "ETHER"], inn=12)),
@@ -302,7 +362,7 @@ LEVELS = [
                  stairs(6, 15, "CATACOMBS", 13, 13, 3, "STEPS CUT IN THE ROCK|LEAD DOWN TO THE DEAD...")],
          objects=[("MERCHANT", 13, 13, 1), ("GOLEM", 5, 13, 1), ("CHEST", 14, 3, 1), ("CHEST", 2, 13, 1),
                   ("SLIME", 7, 3, 2), ("SLIME", 9, 8, 3), ("SLIME", 1, 9, 1), ("BAT", 14, 8, 2),
-                  ("SPIDER", 10, 1, 1)],
+                  ("SPIDER", 10, 1, 1), ("BROM", 1, 13, 1)],
          decor=[("CART", 11, 13), ("BARREL", 10, 14), ("BARREL", 13, 14), ("CRYSTALS", 6, 10),
                 ("CRYSTALS", 10, 7)],
          shop=dict(weapons=4, armors=4, goods=["POTION", "ETHER", "ELIXIR"], inn=16)),
@@ -333,7 +393,8 @@ LEVELS = [
                                                 ("SOUND", "PICKUP"), ("WIN",)])],
          objects=[("CROWN", 1, 2, 1), ("LICH", 2, 2, 1), ("CHEST", 3, 9, 1), ("CHEST", 14, 3, 1),
                   ("SPIDER", 13, 9, 2), ("SPIDER", 5, 11, 3), ("SPIDER", 9, 1, 2),
-                  ("GHOST", 1, 13, 2), ("SKEL", 9, 5, 3), ("SKEL", 3, 7, 2), ("BAT", 14, 5, 3)],
+                  ("GHOST", 1, 13, 2), ("SKEL", 9, 5, 3), ("SKEL", 3, 7, 2), ("BAT", 14, 5, 3),
+                  ("CEDRIC", 12, 14, 1)],
          decor=[("BRAZIER", 3, 1), ("BRAZIER", 3, 3), ("BONES", 7, 3), ("BONES", 12, 9), ("BONES", 3, 11)]),
 ]
 START = ("KEEP", 1, 1, 2)            # level id, x, y, facing

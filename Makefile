@@ -5,7 +5,7 @@ DEFS    ?= -DASM_CELLS -DASM_RAYS -DASM_FLOOR -DASM_WALL -DASM_C2P -DASM_SHOW -D
 CFLAGS  := -mz80 -I$(DEVKIT)/include --peep-file $(DEVKIT)/include/peep-rules.txt -Isrc -Igen --opt-code-speed $(DEFS)
 LDFLAGS := -mz80 --no-std-crt0 --data-loc 0xC000 -Wl-b_GAME=0x4000
 GAMESEG := --codeseg GAME --constseg GAME
-OBJS    := core.rel music.rel render.rel render_asm.rel gen_nt.rel hud.rel battle.rel menus.rel game.rel gen.rel state.rel
+OBJS    := core.rel music.rel render.rel render_asm.rel gen_nt.rel hud.rel script.rel battle.rel menus.rel game.rel gen.rel state.rel
 
 all: $(PROG).sms
 
@@ -71,6 +71,7 @@ test: $(PROG).sms
 	python3 tests/mkshop.py && tools/smstest/smstest $(PROG).sms tests/shop_save.txt | tail -1
 	python3 tests/mkhud.py && tools/smstest/smstest $(PROG).sms tests/hud.txt | tail -1
 	tools/smstest/smstest $(PROG).sms tests/hud_title.txt | tail -1
+	python3 tests/mknpc.py && tools/smstest/smstest $(PROG).sms tests/npc.txt | tail -1
 	tests/sound.sh $(PROG).sms
 	tests/visual.sh $(PROG).sms
 	tests/bench.sh

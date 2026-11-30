@@ -81,6 +81,14 @@ unsigned char save_valid(void);
 extern unsigned char saves_made, loads_made;
 
 /* game.c */
+void open_cell(unsigned char x, unsigned char y);
+unsigned char obj_at(unsigned char x, unsigned char y, unsigned char type);
+void mark_visited(void);
+void change_level(unsigned char l, unsigned char x, unsigned char y, unsigned char f);
+extern unsigned char last_msg, ending_pending;
+/* script.c: events and NPC talk */
+void run_script(unsigned int code, unsigned char ex, unsigned char ey);
+extern unsigned char quest_flags[4];
 void draw_inventory(void);
 void open_automap(void);
 void after_load(void);

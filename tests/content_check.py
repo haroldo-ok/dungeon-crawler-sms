@@ -64,6 +64,14 @@ def unknown_font(C):
     C.MONSTERS["BAT"]["death"] = " FALLS; DEAD!"
 
 
+def unset_flag(C):                         # a quest flag nobody ever sets
+    C.NPCS["GUARD"]["talk"].insert(0, ("IF", ("FLAG", "DRAGON_SLAIN"), [("SAY", "HAIL, DRAGONSLAYER!")]))
+
+
+def npc_blocks(C):                         # a guard in the corridor to the locked door cuts it off
+    level(C, "KEEP")["objects"].append(("GUARD", 14, 10, 1))
+
+
 def lost_stairs(C):                        # stairs with no event
     del level(C, "CRYPT")["events"][2]
 
@@ -71,7 +79,7 @@ def lost_stairs(C):                        # stairs with no event
 BAD = [(wall_off, "unreachable cells"), (long_msg, "does not fit"), (bad_item, "unknown item"),
        (bad_stairs, "unknown level"), (obj_in_wall, "inside a wall"), (bad_char, "not in theme"),
        (big_group, "group size"), (tile_size, "16x16"), (unknown_font, "missing from the font"),
-       (lost_stairs, "lead nowhere")]
+       (lost_stairs, "lead nowhere"), (unset_flag, "nothing ever SETs it"), (npc_blocks, "unreachable cells")]
 
 
 def new_content(C):

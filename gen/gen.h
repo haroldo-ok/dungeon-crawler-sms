@@ -73,9 +73,9 @@ extern const unsigned char glyph_tab[96];
 #define LOGO_RLE (0x8000+0x0000)
 #define THE_END_RLE (0x8000+0x1000)
 #define NLEVELS 4
-#define NOBJ 38
+#define NOBJ 42
 #define NEV 32
-#define NKINDS 21
+#define NKINDS 25
 #define NMON 7
 #define START_L 0
 #define START_X 1
@@ -92,20 +92,33 @@ extern const unsigned char glyph_tab[96];
 #define OBJ_CHEST 9
 #define OBJ_MERCHANT 10
 #define OBJ_CROWN 11
-#define OBJ_TREE 12
-#define OBJ_COLUMN 13
-#define OBJ_STATUE 14
-#define OBJ_BARREL 15
-#define OBJ_GRAVE 16
-#define OBJ_CANDLES 17
-#define OBJ_CART 18
-#define OBJ_CRYSTALS 19
-#define OBJ_BRAZIER 20
-#define OBJ_BONES 21
+#define OBJ_GUARD 12
+#define OBJ_MARA 13
+#define OBJ_BROM 14
+#define OBJ_CEDRIC 15
+#define OBJ_TREE 16
+#define OBJ_COLUMN 17
+#define OBJ_STATUE 18
+#define OBJ_BARREL 19
+#define OBJ_GRAVE 20
+#define OBJ_CANDLES 21
+#define OBJ_CART 22
+#define OBJ_CRYSTALS 23
+#define OBJ_BRAZIER 24
+#define OBJ_BONES 25
 #define KF_MONSTER 1
 #define KF_BLOCKS 2
 #define KF_BOSS 4
 #define KF_SHOP 8
+#define KF_TALK 16
+#define NFLAGS 6
+#define FLAG_MET_GUARD 0
+#define FLAG_LOCKET_RETURNED 1
+#define FLAG_HAVE_LOCKET 2
+#define FLAG_MET_MARA 3
+#define FLAG_MET_BROM 4
+#define FLAG_SHORTCUT 5
+
 #define OP_END 0
 #define OP_MSG 1
 #define OP_ITEM 2
@@ -118,6 +131,17 @@ extern const unsigned char glyph_tab[96];
 #define OP_OPEN 9
 #define OP_SOUND 10
 #define OP_WIN 11
+#define OP_SAY 12
+#define OP_ASK 13
+#define OP_JMP 14
+#define OP_IFFLAG 15
+#define OP_IFITEM 16
+#define OP_IFGOLD 17
+#define OP_SET 18
+#define OP_CLEAR 19
+#define OP_PAY 20
+#define OP_TAKEITEM 21
+#define OP_SHOP 22
 #define M_DOOR 20
 #define M_LOCKED 21
 #define M_STAIRS 22
@@ -173,6 +197,7 @@ extern const unsigned char theme_kinds[];             /* 128 per theme: cell kin
 extern const unsigned char theme_bank[];              /* 3 per theme: floor, walls, doors      */
 extern const unsigned char theme_mapcol[];            /* 32 per theme: automap colour per map byte */
 extern const unsigned char obj_init[NOBJ * 5];
+extern const unsigned int obj_talk[NOBJ];          /* NPC talk script (ev_script offset) or 0xFFFF */
 extern const char * const weapon_name[NWEAPONS];
 extern const char * const armor_name[NARMORS];
 extern const unsigned char weapon_atk[NWEAPONS], armor_def[NARMORS];

@@ -341,7 +341,7 @@ void new_player(void)
 
 void battle(unsigned char obj)
 {
-    unsigned char i, alive, y;
+    unsigned char i, alive;
     in_battle = 1;
     bt_round = 0;
     e_kind = obj_type[obj];

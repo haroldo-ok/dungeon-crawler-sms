@@ -218,7 +218,7 @@ extern unsigned char state_begin, state_end;
 #define SRAM       ((volatile unsigned char *)0x8000)
 #define SRAM_ON()  (*(volatile unsigned char *)0xFFFC = 0x08)
 #define SRAM_OFF() (*(volatile unsigned char *)0xFFFC = 0x00)
-static const char MAGIC[4] = { 'S', 'D', 'G', 3 };
+static const char MAGIC[4] = { 'S', 'D', 'G', 4 };
 
 /* the save = level state + the state block, treated as one byte stream */
 static unsigned int state_len(void) { return (unsigned int)(&state_end - &state_begin) + 1; }
